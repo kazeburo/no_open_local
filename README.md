@@ -19,6 +19,12 @@ make test
 
 GitHub ActionsでもUbuntu runner上で同じ`make test`を実行します。macOSではライブラリを直接ビルドできないため、macOS上から試す場合はDockerを使う`make docker-test`を利用してください。
 
+## リリース
+
+`main`へのpushでtagprがリリースPRを作成・更新します。リリースPRをマージするとtagprがタグとGitHub Releaseを作り、そのタグのソースコードを`no-open-local.tar.gz`としてReleaseへ添付します。アーカイブ内のトップディレクトリにはタグ名を含め、テスト、Docker、GitHub Actionsなどの開発用ファイルは除外します。`.tagpr`はタグのみでバージョン管理する設定です。
+
+初回設定時はGitHubリポジトリの **Settings → Actions → General → Workflow permissions** で、GitHub Actionsによるpull requestの作成を許可してください。デフォルトブランチが`main`以外の場合は`.tagpr`と`.github/workflows/release.yml`のブランチ名を合わせて変更してください。
+
 禁止された宛先への `connect(2)`、`sendto(2)`、`sendmsg(2)`、`sendmmsg(2)` は `-1` と `errno=EACCES` を返します。拒否された通信はアプリケーション側で接続エラーとして扱われます。
 
 インストールする場合:
