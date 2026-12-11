@@ -1,0 +1,18 @@
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-type: "all"
+    commit-message:
+      prefix: "ci:"
+    groups:
+      dependencies:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 20
