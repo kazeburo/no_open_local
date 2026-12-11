@@ -1,0 +1,65 @@
+# no-open-local
+
+`LD_PRELOAD` を使い、動的リンクされた glibc アプリケーションからローカル／プライベート宛ての通信を拒否する Linux 向けの補助ツールです。
+
+## ビルドと実行
+
+```sh
+make
+./no-open-local curl http://127.0.0.1/
+```
+
+## テスト
+
+glibc Linux上で、Dockerを使わずに以下を実行します。ローカルの`connect(127.0.0.1)`が`EACCES`で拒否されることを検査します。
+
+```sh
+make test
+```
+
+GitHub ActionsでもUbuntu runner上で同じ`make test`を実行します。macOSではライブラリを直接ビルドできないため、macOS上から試す場合はDockerを使う`make docker-test`を利用してください。
+
+禁止された宛先への `connect(2)`、`sendto(2)`、`sendmsg(2)`、`sendmmsg(2)` は `-1` と `errno=EACCES` を返します。拒否された通信はアプリケーション側で接続エラーとして扱われます。
+
+インストールする場合:
+
+```sh
+sudo make install
+no-open-local command [args...]
+```
+
+### macOSでの開発
+
+このライブラリはglibc Linux専用です。macOSではDocker DesktopなどのLinuxコンテナ環境を使い、リポジトリをマウントしてコンテナ内でビルド・実行します。
+
+```sh
+docker build -t no-open-local-dev .
+docker run --rm -it -v "$PWD:/work" -w /work no-open-local-dev \
+  sh -c 'make clean all && ./no-open-local curl https://example.com/'
+```
+
+ローカル宛てを拒否する動作は、プロキシを経由せずに確認できます。以下は`127.0.0.1`への接続を強制する例で、接続エラーになるのが期待される結果です。
+
+```sh
+docker run --rm -it -v "$PWD:/work" -w /work no-open-local-dev \
+  sh -c 'make clean all && ./no-open-local curl --noproxy "*" --connect-timeout 2 --resolve example.com:80:127.0.0.1 http://example.com/'
+```
+
+Makefileから実行する場合は、リポジトリのルートで`make docker-test`を実行します。このターゲットはDockerイメージをビルドし、同じ`make test`をコンテナ内で実行します。Dockerコマンドやイメージ名は`DOCKER`、`DOCKER_TEST_IMAGE`で変更できます。
+
+wrapperとライブラリはコンテナ内で実行されます。名前解決の許可対象となるDNSサーバーは、macOS側ではなくコンテナ内の`/etc/resolv.conf`から読み取ります。
+
+## 拒否する宛先
+
+- IPv4: private、loopback、link-local（クラウドの link-local metadata endpoint を含む）、shared address space、IETF special-purpose、benchmark、multicast、reserved 範囲
+- IPv6: unspecified、loopback、link-local、site-local、unique-local、multicast、IPv4-mapped / deprecated IPv4-compatible、documentation 範囲
+- `getifaddrs(3)` で列挙できるホスト自身の IP アドレスと IPv4 directed broadcast
+- Unix domain socket
+
+ただし、起動時に `/etc/resolv.conf` の `nameserver` として列挙されたIPアドレスについては、DNSのUDP/TCPポート53への通信を許可します。この例外はDNS問い合わせ用の通信だけで、同じIPの他ポートや、DNS応答後の接続先には適用しません。設定ファイルはプロセス起動時に読み込みます。
+
+## 制約
+
+これは**サンドボックスではなく、SSRF対策の補助層**です。`LD_PRELOAD` は動的リンクされた glibc プログラムの対象シンボルを横取りしますが、静的リンク、setuid など secure-execution 中のプログラム、直接の `syscall(2)`、別の libc、独自ネットワーク実装、別プロセス／コンテナの通信は保護しません。接続後に別手段で通信するコードや、同一ホストの proxy 経由通信もこの判定だけでは防げません。
+
+本番の強制境界には、network namespace、seccomp、ホスト／コンテナの egress firewall 等を併用してください。宛先 IP での判定なので DNS の名前自体は制限しませんが、通常の `connect` や宛先指定 send API に解決後の IP が渡れば、その IP を判定します。

@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+library="$script_dir/libno_open_local.so"
+if [ ! -r "$library" ]; then
+    library="$script_dir/../lib/libno_open_local.so"
+fi
+
+if [ ! -r "$library" ]; then
+    printf '%s\n' "no-open-local: missing $library; run 'make' first" >&2
+    exit 127
+fi
+if [ "$#" -eq 0 ]; then
+    printf '%s\n' 'usage: no-open-local command [args...]' >&2
+    exit 2
+fi
+
+if [ -n "${LD_PRELOAD-}" ]; then
+    LD_PRELOAD="$library:$LD_PRELOAD"
+else
+    LD_PRELOAD="$library"
+fi
+export LD_PRELOAD
+exec "$@"
