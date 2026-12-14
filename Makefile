@@ -1,5 +1,5 @@
 CC ?= cc
-CFLAGS ?= -O2 -Wall -Wextra
+CFLAGS ?= -O2 -Wall -Wextra -std=gnu99
 CPPFLAGS ?=
 LDFLAGS ?=
 PREFIX ?= /usr/local
