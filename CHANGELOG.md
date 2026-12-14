@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.2](https://github.com/kazeburo/no_open_local/compare/v0.0.1...v0.0.2) - 2026-12-14
+
+- CFLAGSにC標準を指定するフラグを追加 by @kazeburo in https://github.com/kazeburo/no_open_local/pull/3
+
 ## [v0.0.1](https://github.com/kazeburo/no_open_local/commits/v0.0.1) - 2026-12-11
 
 - dependabotの設定ファイルを追加し、GitHub Actionsの依存関係を自動更新するようにしました。 by @kazeburo in https://github.com/kazeburo/no_open_local/pull/1
