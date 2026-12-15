@@ -27,6 +27,24 @@ GitHub ActionsでもUbuntu runner上で同じ`make test`を実行します。mac
 
 禁止された宛先への `connect(2)`、`sendto(2)`、`sendmsg(2)`、`sendmmsg(2)` は `-1` と `errno=EACCES` を返します。拒否された通信はアプリケーション側で接続エラーとして扱われます。
 
+環境変数`NO_OPEN_LOCAL_DENY_CIDRS`で、追加で拒否するIPv4/IPv6アドレスやCIDRを指定できます。カンマまたは空白で区切り、CIDRなしのアドレスは単一IPとして扱います。
+
+```sh
+NO_OPEN_LOCAL_DENY_CIDRS="203.0.113.17,198.51.100.0/24,2606:4700:4700::/48" \
+  ./no-open-local curl https://example.com/
+```
+
+同じ値はコマンドオプションでも指定できます。`--deny-cidrs`は複数回指定でき、環境変数が設定されている場合はその値にも追加されます。
+
+```sh
+./no-open-local --deny-cidrs "203.0.113.17,198.51.100.0/24" \
+  curl https://example.com/
+```
+
+コマンド自身のオプションが`--deny-cidrs`と同じ名前の場合は、`--`でwrapperのオプションを終了できます。
+
+設定値に不正な要素がある場合は、誤って通信を許可しないようIPv4/IPv6宛てをすべて拒否します。
+
 インストールする場合:
 
 ```sh

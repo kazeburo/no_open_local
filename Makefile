@@ -15,6 +15,8 @@ all: $(LIBRARY)
 
 test: $(LIBRARY) $(TEST_BINARY)
 	./no-open-local ./$(TEST_BINARY)
+	./no-open-local --deny-cidrs 198.51.100.0/24 ./$(TEST_BINARY) 198.51.100.42
+	NO_OPEN_LOCAL_DENY_CIDRS=198.51.101.0/24 ./no-open-local --deny-cidrs 2606:4700:4700::/48 ./$(TEST_BINARY) 2606:4700:4700::1111
 
 $(LIBRARY): no_open_local.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fPIC -shared -o $@ $< $(LDFLAGS) -ldl

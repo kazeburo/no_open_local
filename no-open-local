@@ -1,6 +1,51 @@
 #!/bin/sh
 set -eu
 
+usage() {
+    printf '%s\n' \
+        'usage: no-open-local [--deny-cidrs CIDR[,CIDR...]] [--] command [args...]' \
+        '       no-open-local --help'
+}
+
+deny_cidrs=
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --deny-cidrs)
+            if [ "$#" -lt 2 ] || [ -z "$2" ]; then
+                printf '%s\n' 'no-open-local: --deny-cidrs requires a non-empty value' >&2
+                usage >&2
+                exit 2
+            fi
+            if [ -n "$deny_cidrs" ]; then
+                deny_cidrs="$deny_cidrs,$2"
+            else
+                deny_cidrs=$2
+            fi
+            shift 2
+            ;;
+        --)
+            shift
+            break
+            ;;
+        --help|-h)
+            usage
+            exit 0
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
+
+if [ -n "$deny_cidrs" ]; then
+    if [ -n "${NO_OPEN_LOCAL_DENY_CIDRS-}" ]; then
+        NO_OPEN_LOCAL_DENY_CIDRS="$NO_OPEN_LOCAL_DENY_CIDRS,$deny_cidrs"
+    else
+        NO_OPEN_LOCAL_DENY_CIDRS=$deny_cidrs
+    fi
+    export NO_OPEN_LOCAL_DENY_CIDRS
+fi
+
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 library="$script_dir/libno_open_local.so"
 if [ ! -r "$library" ]; then
@@ -12,7 +57,7 @@ if [ ! -r "$library" ]; then
     exit 127
 fi
 if [ "$#" -eq 0 ]; then
-    printf '%s\n' 'usage: no-open-local command [args...]' >&2
+    usage >&2
     exit 2
 fi
 
