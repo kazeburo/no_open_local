@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.3](https://github.com/kazeburo/no_open_local/compare/v0.0.2...v0.0.3) - 2026-12-15
+
+- deny CIDRs via environment variable and command option; update README… by @kazeburo in https://github.com/kazeburo/no_open_local/pull/5
+
 ## [v0.0.2](https://github.com/kazeburo/no_open_local/compare/v0.0.1...v0.0.2) - 2026-12-14
 
 - CFLAGSにC標準を指定するフラグを追加 by @kazeburo in https://github.com/kazeburo/no_open_local/pull/3
