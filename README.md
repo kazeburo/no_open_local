@@ -25,6 +25,14 @@ GitHub ActionsでもUbuntu runner上で同じ`make test`を実行します。mac
 
 初回設定時はGitHubリポジトリの **Settings → Actions → General → Workflow permissions** で、GitHub Actionsによるpull requestの作成を許可してください。デフォルトブランチが`main`以外の場合は`.tagpr`と`.github/workflows/release.yml`のブランチ名を合わせて変更してください。
 
+Releaseの`no-open-local.tar.gz`にはGitHub Actionsのbuild provenance attestationを生成します。ダウンロード後、GitHub CLIで検証できます。
+
+```sh
+gh attestation verify no-open-local.tar.gz --repo OWNER/REPO
+```
+
+`OWNER/REPO`は配布元リポジトリに置き換えてください。GitHub Free、Pro、Teamでは公開リポジトリで利用できます。非公開・内部リポジトリではGitHub Enterprise Cloudが必要です。
+
 禁止された宛先への `connect(2)`、`sendto(2)`、`sendmsg(2)`、`sendmmsg(2)` は `-1` と `errno=EACCES` を返します。拒否された通信はアプリケーション側で接続エラーとして扱われます。
 
 環境変数`NO_OPEN_LOCAL_DENY_CIDRS`で、追加で拒否するIPv4/IPv6アドレスやCIDRを指定できます。カンマまたは空白で区切り、CIDRなしのアドレスは単一IPとして扱います。
