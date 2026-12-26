@@ -63,9 +63,23 @@ jobs:
         with:
           subject-path: dist/no-open-local.tar.gz
 
-      - name: Upload source archive to GitHub Release
+      - name: Upload source archive and publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.tagpr.outputs.tag }}
-        run: gh release upload "${TAG}" dist/no-open-local.tar.gz --clobber
+        run: |
+          if [ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" = true ]; then
+            gh release upload "$TAG" dist/no-open-local.tar.gz --clobber
+            gh release edit "$TAG" --draft=false
+          else
+            # A published immutable release cannot be updated on a retry.
+            tmp_dir=$(mktemp -d)
+            trap 'rm -rf "$tmp_dir"' EXIT
+            gh release download "$TAG" --pattern no-open-local.tar.gz --dir "$tmp_dir"
+            if ! cmp -s dist/no-open-local.tar.gz "$tmp_dir/no-open-local.tar.gz"; then
+              echo "Published release asset differs from the generated archive" >&2
+              exit 1
+            fi
+            echo "Published release already contains the same archive"
+          fi
