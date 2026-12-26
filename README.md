@@ -1,104 +1,93 @@
 # no-open-local
 
-`LD_PRELOAD` を使い、動的リンクされた glibc アプリケーションからローカル／プライベート宛ての通信を拒否する Linux 向けの補助ツールです。
+`LD_PRELOAD` を使って、glibc の動的リンクアプリケーションからローカルやプライベート IP 宛ての通信を拒否する Linux 向けツールです。
 
-## ビルドと実行
+## ビルドとインストール
+
+glibc を使用する Linux と C コンパイラ、`make` が必要です。
 
 ```sh
 make
-./no-open-local curl http://127.0.0.1/
+sudo make install
 ```
 
-## テスト
+インストール先の既定値は `/usr/local` です。ビルドしたディレクトリから直接実行する場合は、インストールを省略できます。
 
-glibc Linux上で、Dockerを使わずに以下を実行します。ローカルの`connect(127.0.0.1)`が`EACCES`で拒否されることを検査します。
+## 使い方
+
+```sh
+no-open-local curl https://example.com/
+```
+
+ビルドしたディレクトリから実行する場合は `./no-open-local` を使います。たとえば次の接続は拒否されます。
+
+```sh
+./no-open-local curl --noproxy '*' http://127.0.0.1/
+```
+
+wrapper は起動するコマンドにライブラリを読み込ませます。対象の `connect`、`send`、`sendto`、`sendmsg`、`sendmmsg` で拒否した通信は `EACCES` を返します。
+
+### 追加の拒否アドレス
+
+IPv4、IPv6 の単一アドレスまたは CIDR を指定できます。カンマか空白で区切ります。
+
+```sh
+no-open-local --deny-cidrs "203.0.113.17,198.51.100.0/24" \
+  curl https://example.com/
+
+NO_OPEN_LOCAL_DENY_CIDRS="203.0.113.17,2606:4700:4700::/48" \
+  no-open-local curl https://example.com/
+```
+
+`--deny-cidrs` は複数回指定できます。環境変数と併用すると両方の値を使います。不正な値がある場合は IPv4/IPv6 宛てをすべて拒否します。wrapper のオプションを `--` で終了できます。
+
+### 既定の拒否対象
+
+- IPv4 のループバック、プライベート、リンクローカル、共有アドレス空間、マルチキャストなどの特殊用途範囲
+- IPv6 のループバック、リンクローカル、ユニークローカル、マルチキャストなど
+- ホスト自身の IP アドレス、IPv4 の directed broadcast、Unix domain socket
+
+`/etc/resolv.conf` の `nameserver` にある IP のポート 53 は、名前解決のために許可します。追加の拒否指定はこの例外より優先されます。DNS の応答に含まれる IP も接続時に判定します。
+
+### 制約
+
+`LD_PRELOAD` は対象シンボルを経由する通信に適用されます。静的リンク、secure-execution、直接のシステムコールなどは対象外です。プロキシ経由の場合、プロキシが接続する先は判定できません。強制的な通信制御には、network namespace や egress firewall などを併用してください。
+
+## 開発
+
+ソースリポジトリで glibc Linux 上のテストを実行します。
 
 ```sh
 make test
 ```
 
-GitHub ActionsでもUbuntu runner上で同じ`make test`を実行します。macOSではライブラリを直接ビルドできないため、macOS上から試す場合はDockerを使う`make docker-test`を利用してください。
+macOS では Docker を使って同じテストを実行できます。
+
+```sh
+make docker-test
+```
+
+Docker コマンドとイメージ名は `DOCKER`、`DOCKER_TEST_IMAGE` で変更できます。GitHub Actions でも Ubuntu 上で `make test` を実行します。
 
 ## リリース
 
-`main`へのpushでtagprがリリースPRを作成・更新します。リリースPRをマージするとtagprがタグとGitHub Releaseの下書きを作ります。workflowは`no-open-local.tar.gz`のattestationを生成して下書きに添付し、公開します。アーカイブ内のトップディレクトリにはタグ名を含め、テスト、Docker、GitHub Actionsなどの開発用ファイルは除外します。`.tagpr`はタグのみでバージョン管理する設定です。
+`main` への push で tagpr がリリース PR を作成・更新します。PR をマージするとタグと Release の下書きが作成されます。workflow はタグから `no-open-local.tar.gz` を生成し、build provenance attestation を発行してから下書きに添付し、公開します。
 
-初回設定時はGitHubリポジトリの **Settings → Actions → General → Workflow permissions** で、GitHub Actionsによるpull requestの作成を許可してください。デフォルトブランチが`main`以外の場合は`.tagpr`と`.github/workflows/release.yml`のブランチ名を合わせて変更してください。
+アーカイブにはテスト、Docker、GitHub Actions などの開発用ファイルを含めません。リポジトリ設定の Actions の Workflow permissions で、GitHub Actions による PR 作成を許可してください。リリースブランチを変更する場合は `.tagpr` と `.github/workflows/release.yml` を合わせて変更します。
 
-Immutable Releasesを有効にする場合は、リポジトリの **Settings → Releases → Enable release immutability** を選択してください。設定は今後公開するReleaseに適用されます。公開後はタグと添付ファイルが固定されます。リリースの検証には以下も使えます。
+### 配布物の検証
 
-```sh
-gh release verify v1.2.3 --repo OWNER/REPO
-gh release verify-asset v1.2.3 no-open-local.tar.gz --repo OWNER/REPO
-```
-
-Releaseの`no-open-local.tar.gz`にはGitHub Actionsのbuild provenance attestationを生成します。ダウンロード後、GitHub CLIで検証できます。
+`OWNER/REPO` を配布元に置き換えて実行します。
 
 ```sh
 gh attestation verify no-open-local.tar.gz --repo OWNER/REPO
 ```
 
-`OWNER/REPO`は配布元リポジトリに置き換えてください。GitHub Free、Pro、Teamでは公開リポジトリで利用できます。非公開・内部リポジトリではGitHub Enterprise Cloudが必要です。
+GitHub Free、Pro、Team で attestation を利用できるのは公開リポジトリです。非公開・内部リポジトリでは GitHub Enterprise Cloud が必要です。
 
-禁止された宛先への `connect(2)`、`sendto(2)`、`sendmsg(2)`、`sendmmsg(2)` は `-1` と `errno=EACCES` を返します。拒否された通信はアプリケーション側で接続エラーとして扱われます。
-
-環境変数`NO_OPEN_LOCAL_DENY_CIDRS`で、追加で拒否するIPv4/IPv6アドレスやCIDRを指定できます。カンマまたは空白で区切り、CIDRなしのアドレスは単一IPとして扱います。
+Immutable Releases を使う場合は、リポジトリの **Settings → Releases → Enable release immutability** を有効にします。以後の公開時にタグと添付ファイルが固定されます。指定タグの Release と添付ファイルは次のように検証できます。
 
 ```sh
-NO_OPEN_LOCAL_DENY_CIDRS="203.0.113.17,198.51.100.0/24,2606:4700:4700::/48" \
-  ./no-open-local curl https://example.com/
+gh release verify v1.2.3 --repo OWNER/REPO
+gh release verify-asset v1.2.3 no-open-local.tar.gz --repo OWNER/REPO
 ```
-
-同じ値はコマンドオプションでも指定できます。`--deny-cidrs`は複数回指定でき、環境変数が設定されている場合はその値にも追加されます。
-
-```sh
-./no-open-local --deny-cidrs "203.0.113.17,198.51.100.0/24" \
-  curl https://example.com/
-```
-
-コマンド自身のオプションが`--deny-cidrs`と同じ名前の場合は、`--`でwrapperのオプションを終了できます。
-
-設定値に不正な要素がある場合は、誤って通信を許可しないようIPv4/IPv6宛てをすべて拒否します。
-
-インストールする場合:
-
-```sh
-sudo make install
-no-open-local command [args...]
-```
-
-### macOSでの開発
-
-このライブラリはglibc Linux専用です。macOSではDocker DesktopなどのLinuxコンテナ環境を使い、リポジトリをマウントしてコンテナ内でビルド・実行します。
-
-```sh
-docker build -t no-open-local-dev .
-docker run --rm -it -v "$PWD:/work" -w /work no-open-local-dev \
-  sh -c 'make clean all && ./no-open-local curl https://example.com/'
-```
-
-ローカル宛てを拒否する動作は、プロキシを経由せずに確認できます。以下は`127.0.0.1`への接続を強制する例で、接続エラーになるのが期待される結果です。
-
-```sh
-docker run --rm -it -v "$PWD:/work" -w /work no-open-local-dev \
-  sh -c 'make clean all && ./no-open-local curl --noproxy "*" --connect-timeout 2 --resolve example.com:80:127.0.0.1 http://example.com/'
-```
-
-Makefileから実行する場合は、リポジトリのルートで`make docker-test`を実行します。このターゲットはDockerイメージをビルドし、同じ`make test`をコンテナ内で実行します。Dockerコマンドやイメージ名は`DOCKER`、`DOCKER_TEST_IMAGE`で変更できます。
-
-wrapperとライブラリはコンテナ内で実行されます。名前解決の許可対象となるDNSサーバーは、macOS側ではなくコンテナ内の`/etc/resolv.conf`から読み取ります。
-
-## 拒否する宛先
-
-- IPv4: private、loopback、link-local（クラウドの link-local metadata endpoint を含む）、shared address space、IETF special-purpose、benchmark、multicast、reserved 範囲
-- IPv6: unspecified、loopback、link-local、site-local、unique-local、multicast、IPv4-mapped / deprecated IPv4-compatible、documentation 範囲
-- `getifaddrs(3)` で列挙できるホスト自身の IP アドレスと IPv4 directed broadcast
-- Unix domain socket
-
-ただし、起動時に `/etc/resolv.conf` の `nameserver` として列挙されたIPアドレスについては、DNSのUDP/TCPポート53への通信を許可します。この例外はDNS問い合わせ用の通信だけで、同じIPの他ポートや、DNS応答後の接続先には適用しません。設定ファイルはプロセス起動時に読み込みます。
-
-## 制約
-
-これは**サンドボックスではなく、SSRF対策の補助層**です。`LD_PRELOAD` は動的リンクされた glibc プログラムの対象シンボルを横取りしますが、静的リンク、setuid など secure-execution 中のプログラム、直接の `syscall(2)`、別の libc、独自ネットワーク実装、別プロセス／コンテナの通信は保護しません。接続後に別手段で通信するコードや、同一ホストの proxy 経由通信もこの判定だけでは防げません。
-
-本番の強制境界には、network namespace、seccomp、ホスト／コンテナの egress firewall 等を併用してください。宛先 IP での判定なので DNS の名前自体は制限しませんが、通常の `connect` や宛先指定 send API に解決後の IP が渡れば、その IP を判定します。
