@@ -1,4 +1,5 @@
 [tagpr]
 releaseBranch = main
 versionFile = -
+release = draft
 	vPrefix = true
