@@ -21,9 +21,16 @@ GitHub ActionsでもUbuntu runner上で同じ`make test`を実行します。mac
 
 ## リリース
 
-`main`へのpushでtagprがリリースPRを作成・更新します。リリースPRをマージするとtagprがタグとGitHub Releaseを作り、そのタグのソースコードを`no-open-local.tar.gz`としてReleaseへ添付します。アーカイブ内のトップディレクトリにはタグ名を含め、テスト、Docker、GitHub Actionsなどの開発用ファイルは除外します。`.tagpr`はタグのみでバージョン管理する設定です。
+`main`へのpushでtagprがリリースPRを作成・更新します。リリースPRをマージするとtagprがタグとGitHub Releaseの下書きを作ります。workflowは`no-open-local.tar.gz`のattestationを生成して下書きに添付し、公開します。アーカイブ内のトップディレクトリにはタグ名を含め、テスト、Docker、GitHub Actionsなどの開発用ファイルは除外します。`.tagpr`はタグのみでバージョン管理する設定です。
 
 初回設定時はGitHubリポジトリの **Settings → Actions → General → Workflow permissions** で、GitHub Actionsによるpull requestの作成を許可してください。デフォルトブランチが`main`以外の場合は`.tagpr`と`.github/workflows/release.yml`のブランチ名を合わせて変更してください。
+
+Immutable Releasesを有効にする場合は、リポジトリの **Settings → Releases → Enable release immutability** を選択してください。設定は今後公開するReleaseに適用されます。公開後はタグと添付ファイルが固定されます。リリースの検証には以下も使えます。
+
+```sh
+gh release verify v1.2.3 --repo OWNER/REPO
+gh release verify-asset v1.2.3 no-open-local.tar.gz --repo OWNER/REPO
+```
 
 Releaseの`no-open-local.tar.gz`にはGitHub Actionsのbuild provenance attestationを生成します。ダウンロード後、GitHub CLIで検証できます。
 
